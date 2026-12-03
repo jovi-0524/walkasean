@@ -576,7 +576,29 @@ main:focus {
 }
 .prose .html-block {
 	max-width: 100%;
-	overflow-x: auto;
+}
+.prose .html-block * {
+	max-width: 100%;
+}
+/* The page already has its own <h1>; WordPress hero headings repeat it */
+.prose .html-block h1 {
+	display: none;
+}
+/* White text that sat on a hero image which no longer exists */
+.prose .html-block [style*="#ffffff"]:not([style*="background"]),
+.prose .html-block [style*="#fff;"]:not([style*="background"]) {
+	color: var(--ink) !important;
+}
+.prose .html-block .stk-highlight[style*="background"] {
+	padding: 0.1em 0.45em;
+	border-radius: 6px;
+}
+.prose .html-block .stk-block-heading h2 {
+	margin-top: 1.6em;
+}
+.prose .html-block .wp-block-buttons,
+.prose .html-block .stk-block-button {
+	margin-block: 1rem;
 }
 .prose .html-block figure {
 	margin: 1rem 0;
