@@ -86,30 +86,66 @@ export function imageSrc(raw: unknown): string | null {
 	return null;
 }
 
-/** Resolve an old /wp-content/uploads/... path to a stored media file. */
-export async function findMediaByUploadPath(path: string): Promise<string | null> {
+/**
+ * The importer de-duplicated identical files, keeping one filename per file
+ * content. Filenames that were merged away are recorded in wa_media_alias.
+ */
+async function lookupFilename(name: string): Promise<string | null> {
+	const row = await db()
+		.prepare(
+			`SELECT storage_key FROM media WHERE filename = ?1
+			 UNION ALL SELECT storage_key FROM wa_media_alias WHERE filename = ?1 LIMIT 1`,
+		)
+		.bind(name)
+		.first<{ storage_key: string }>();
+	return row ? `/_emdash/api/media/file/${row.storage_key}` : null;
+}
+
+function uploadCandidates(path: string): string[] {
 	const base = decodeLabel(path.split("/").pop() ?? "");
-	if (!base) return null;
-	const candidates = [base];
+	if (!base) return [];
+	const out = [base];
 	// WordPress resized copies: name-1024x683.jpg, name-scaled.jpg, name-e1612345678.jpg
 	const stripped = base
 		.replace(/-\d+x\d+(?=\.[a-z0-9]+$)/i, "")
 		.replace(/-scaled(?=\.[a-z0-9]+$)/i, "")
 		.replace(/-e\d{10,}(?=\.[a-z0-9]+$)/i, "");
-	if (stripped !== base) candidates.push(stripped);
-	// Older uploads were sometimes converted to .webp by an optimiser plugin.
-	for (const c of [...candidates]) {
-		const noWebp = c.replace(/\.webp$/i, "");
-		if (noWebp !== c) candidates.push(noWebp);
-	}
+	if (stripped !== base) out.push(stripped);
+	return out;
+}
+
+/** Resolve an old /wp-content/uploads/... path to a stored media file. */
+export async function findMediaByUploadPath(path: string, requestHost?: string): Promise<string | null> {
+	const candidates = uploadCandidates(path);
 	for (const name of candidates) {
-		const row = await db()
-			.prepare("SELECT storage_key FROM media WHERE filename = ? ORDER BY created_at LIMIT 1")
-			.bind(name)
-			.first<{ storage_key: string }>();
-		if (row) return `/_emdash/api/media/file/${row.storage_key}`;
+		const hit = await lookupFilename(name);
+		if (hit) return hit;
 	}
-	return null;
+	// Not found by name: while the old WordPress site is still live, fetch the
+	// original, hash it, and match it to the de-duplicated file.
+	if (!candidates.length || !requestHost || /(^|\.)walkasean\.com$/.test(requestHost)) return null;
+	const original = candidates[candidates.length - 1];
+	const dir = path.slice(0, path.lastIndexOf("/") + 1);
+	try {
+		const res = await fetch(`https://walkasean.com${dir}${encodeURIComponent(original)}`, {
+			headers: { "User-Agent": "walkasean-migration" },
+		});
+		if (!res.ok) return null;
+		const digest = await crypto.subtle.digest("SHA-1", await res.arrayBuffer());
+		const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+		const row = await db()
+			.prepare("SELECT storage_key FROM media WHERE content_hash = ? LIMIT 1")
+			.bind(`sha1:${hex}`)
+			.first<{ storage_key: string }>();
+		if (!row) return null;
+		await db()
+			.prepare("INSERT OR IGNORE INTO wa_media_alias (filename, storage_key) VALUES (?, ?)")
+			.bind(original, row.storage_key)
+			.run();
+		return `/_emdash/api/media/file/${row.storage_key}`;
+	} catch {
+		return null;
+	}
 }
 
 export async function mediaByFilenames(names: string[]): Promise<Map<string, string>> {
@@ -117,8 +153,13 @@ export async function mediaByFilenames(names: string[]): Promise<Map<string, str
 	if (!names.length) return out;
 	const q = names.map(() => "?").join(",");
 	const { results } = await db()
-		.prepare(`SELECT filename, storage_key FROM media WHERE filename IN (${q}) ORDER BY created_at`)
-		.bind(...names)
+		.prepare(
+			`SELECT filename, storage_key FROM (
+				SELECT filename, storage_key, 0 AS pri, created_at FROM media WHERE filename IN (${q})
+				UNION ALL SELECT filename, storage_key, 1 AS pri, created_at FROM wa_media_alias WHERE filename IN (${q})
+			) ORDER BY pri, created_at`,
+		)
+		.bind(...names, ...names)
 		.all<{ filename: string; storage_key: string }>();
 	for (const r of results) if (!out.has(r.filename)) out.set(r.filename, `/_emdash/api/media/file/${r.storage_key}`);
 	return out;

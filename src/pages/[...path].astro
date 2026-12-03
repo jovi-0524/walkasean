@@ -57,7 +57,7 @@ const last = segs[segs.length - 1] ?? "";
 
 // Media from the old uploads folder
 if (s0 === "wp-content" && segs[1] === "uploads") {
-	const target = await findMediaByUploadPath(rawPath);
+	const target = await findMediaByUploadPath(rawPath, url.hostname);
 	if (target) return Astro.redirect(target, 301);
 	return Astro.rewrite("/404");
 }
