@@ -49,7 +49,7 @@ import { BLOGGERS } from "../lib/bloggers";
 import { AI_COVERS } from "../lib/covers";
 import galleries from "../data/galleries.json";
 
-const PER_PAGE = 12;
+const PER_PAGE = 10; // same as the old WordPress site, so /page/N/ URLs line up
 const url = Astro.url;
 const rawPath = url.pathname;
 const segs = rawPath.split("/").filter(Boolean).map(normSeg);
@@ -68,6 +68,10 @@ if (s0.startsWith("wp-") || s0 === "xmlrpc.php") return Astro.rewrite("/404");
 if (PREFIX_REDIRECTS[s0]) return Astro.redirect(PREFIX_REDIRECTS[s0], 301);
 if (last === "feed" || last === "amp") return Astro.redirect(segs.length > 1 ? `/${segs.slice(0, -1).join("/")}/` : "/rss.xml", 301);
 if (segs.length === 1 && SINGLE_REDIRECTS[s0]) return Astro.redirect(SINGLE_REDIRECTS[s0], 301);
+
+// WordPress paginated archives that no longer exist as such
+if (s0 === "page" && /^\d+$/.test(segs[1] ?? "") && segs.length === 2) return Astro.redirect(`/blog/page/${segs[1]}/`, 301);
+if ((s0 === "all-listings" || s0 === "all-listings-no-map") && segs[1] === "page") return Astro.redirect("/", 301);
 
 // WordPress URLs end with a slash; keep one canonical form.
 if (!rawPath.endsWith("/")) return Astro.redirect(`${rawPath}/${url.search}`, 301);

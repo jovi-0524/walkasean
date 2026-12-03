@@ -30,6 +30,20 @@ export function normSeg(raw: string): string {
 	}
 }
 
+/** WordPress stored some titles with HTML entities (e.g. "&amp;"). */
+export function decodeEntities(s: string): string {
+	if (!s || !s.includes("&")) return s;
+	return s
+		.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+		.replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+		.replace(/&quot;/g, '"')
+		.replace(/&apos;|&#039;/g, "'")
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&nbsp;/g, " ")
+		.replace(/&amp;/g, "&");
+}
+
 export function decodeLabel(s: string): string {
 	try {
 		return decodeURIComponent(s);
@@ -192,12 +206,14 @@ export interface EntryRow {
 type Collection = "posts" | "pages" | "listing";
 
 export async function getEntry(collection: Collection, slug: string): Promise<EntryRow | null> {
-	return db()
+	const row = await db()
 		.prepare(
 			`SELECT * FROM ec_${collection} WHERE slug = ? AND status = 'published' AND deleted_at IS NULL LIMIT 1`,
 		)
 		.bind(slug)
 		.first<EntryRow>();
+	if (row) row.title = decodeEntities(row.title);
+	return row;
 }
 
 export async function getSeo(collection: Collection, id: string): Promise<Seo | null> {
@@ -294,7 +310,7 @@ export async function listPosts(opts: {
 		posts: results.map((r) => ({
 			id: r.id as string,
 			slug: r.slug as string,
-			title: r.title as string,
+			title: decodeEntities(r.title as string),
 			image: imageSrc(r.featured_image),
 			date: r.published_at,
 			summary: (r.excerpt || r.seo_description || "").slice(0, 110),
@@ -320,7 +336,7 @@ export async function termsOf(name: string): Promise<Term[]> {
 		.prepare("SELECT id, name, slug, label, parent_id FROM taxonomies WHERE name = ? ORDER BY sort_order, label")
 		.bind(name)
 		.all<Term>();
-	return results;
+	return results.map((t) => ({ ...t, label: decodeEntities(t.label) }));
 }
 
 export async function termsForEntries(
@@ -401,7 +417,7 @@ export async function listListings(): Promise<ListingCard[]> {
 	return results.map((r) => ({
 		id: r.id as string,
 		slug: r.slug as string,
-		title: r.title as string,
+		title: decodeEntities(r.title as string),
 		image: imageSrc(r.featured_image),
 		lat: typeof r.latitude === "number" ? r.latitude : null,
 		lng: typeof r.longitude === "number" ? r.longitude : null,
