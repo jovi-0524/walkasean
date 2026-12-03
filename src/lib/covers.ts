@@ -37,7 +37,7 @@ export const AI_COVERS: Record<string, { file: string; prompt: string }> = {
 	},
 	換匯資訊: {
 		file: "ai-cover-money.jpg",
-		prompt: `A small gold and jewellery shop in Saigon that also exchanges money, glass display counter with gold jewellery, friendly shopkeeper, warm light, seen from the street. ${STYLE}`,
+		prompt: `Close-up of a glass display case full of gold jewellery and gold bracelets in a small Vietnamese jewellery shop, warm golden light, blurred background, no signs, no banners. ${STYLE}`,
 	},
 	電話卡: {
 		file: "ai-cover-sim.jpg",
