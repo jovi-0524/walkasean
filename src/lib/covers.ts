@@ -60,3 +60,67 @@ export const AI_COVERS: Record<string, { file: string; prompt: string }> = {
 		prompt: `A clean modern pharmacy counter in Vietnam with a first aid kit and medicine boxes, calm reassuring light. ${STYLE}`,
 	},
 };
+
+/** Wide page-header covers (AI-generated) for pages that had no header image. */
+export const AI_HEROES: Record<string, { file: string; prompt: string }> = {
+	blog: {
+		file: "ai-hero-blog.jpg",
+		prompt: `A traveller's open notebook and camera on a cafe table overlooking a colourful old street in Hoi An, Vietnam, warm afternoon light. ${STYLE}`,
+	},
+	explore: {
+		file: "ai-hero-explore.jpg",
+		prompt: `Wide aerial view of Vietnam's dramatic landscape: limestone karsts rising from emerald water with traditional boats, morning mist. ${STYLE}`,
+	},
+	categories: {
+		file: "ai-hero-categories.jpg",
+		prompt: `A lively evening street in Ho Chi Minh City with food stalls, cafes and neon-free warm lights, people sitting on small stools. ${STYLE}`,
+	},
+	essentials: {
+		file: "ai-hero-essentials.jpg",
+		prompt: `A traveller with a backpack and conical hat standing at the arrival hall window of a Vietnamese airport looking at a sunny city, ready to explore. ${STYLE}`,
+	},
+	bloggers: {
+		file: "ai-hero-bloggers.jpg",
+		prompt: `Three friends laughing and taking photos with phones at a rooftop cafe overlooking Saigon at sunset. ${STYLE}`,
+	},
+	contact: {
+		file: "ai-hero-contact.jpg",
+		prompt: `A friendly local guide waving hello in front of a yellow colonial building in Vietnam, bright sunny day. ${STYLE}`,
+	},
+	service: {
+		file: "ai-hero-service.jpg",
+		prompt: `A private tour van and a smiling guide welcoming travellers beside rice fields in the Vietnamese countryside. ${STYLE}`,
+	},
+	general: {
+		file: "ai-hero-general.jpg",
+		prompt: `Peaceful Vietnamese countryside at golden hour: green rice paddies, a farmer in a conical hat, palm trees and a small river. ${STYLE}`,
+	},
+	north: {
+		file: "ai-hero-north.jpg",
+		prompt: `Northern Vietnam: terraced rice fields on misty mountains with ethnic minority houses, soft morning light. ${STYLE}`,
+	},
+	central: {
+		file: "ai-hero-central.jpg",
+		prompt: `Central Vietnam coastline: a curving white sand beach with turquoise sea and green mountains near Da Nang. ${STYLE}`,
+	},
+	south: {
+		file: "ai-hero-south.jpg",
+		prompt: `Southern Vietnam: a Mekong Delta canal with coconut palms and small wooden boats loaded with fruit. ${STYLE}`,
+	},
+	coffee: {
+		file: "ai-hero-coffee.jpg",
+		prompt: `Vietnamese drip coffee with a phin filter and iced milk coffee on a wooden table in a cosy tropical cafe with plants. ${STYLE}`,
+	},
+	sights: {
+		file: "ai-hero-sights.jpg",
+		prompt: `The Golden Bridge held by giant stone hands on a misty mountain near Da Nang, Vietnam. ${STYLE}`,
+	},
+	hue: {
+		file: "ai-hero-hue.jpg",
+		prompt: `The imperial citadel gate in Hue, Vietnam, with a lotus pond in front, soft evening light. ${STYLE}`,
+	},
+	caves: {
+		file: "ai-hero-caves.jpg",
+		prompt: `A huge limestone cave with sunlight beams and a river inside, Phong Nha region, Vietnam, explorers for scale. ${STYLE}`,
+	},
+};
