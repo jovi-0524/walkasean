@@ -927,3 +927,39 @@ main:focus {
 	flex-wrap: wrap;
 	justify-content: center;
 }
+
+/* Page header with a cover image */
+.page-hero.has-image {
+	position: relative;
+	isolation: isolate;
+	min-height: clamp(220px, 32vw, 360px);
+	display: flex;
+	align-items: flex-end;
+	padding-bottom: clamp(1.75rem, 1rem + 2.5vw, 3rem);
+	background-color: #24413a;
+	background-size: cover;
+	background-position: center;
+	color: #fff;
+}
+.page-hero.has-image::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(180deg, rgb(10 25 20 / 0.15), rgb(10 25 20 / 0.7));
+}
+.page-hero.has-image > .wrap {
+	width: min(100% - 2rem, var(--wrap));
+}
+.page-hero.has-image h1 {
+	color: #fff;
+	text-shadow: 0 2px 16px rgb(0 0 0 / 0.35);
+}
+.page-hero.has-image p,
+.page-hero.has-image .breadcrumbs,
+.page-hero.has-image .breadcrumbs a {
+	color: rgb(255 255 255 / 0.88);
+}
+.page-hero.has-image .eyebrow {
+	color: #cfe6dc;
+}

@@ -46,7 +46,7 @@ import {
 import { SINGLE_REDIRECTS, PREFIX_REDIRECTS } from "../lib/redirects";
 import { DESTINATIONS, destinationUrl, LISTING_CATEGORIES } from "../lib/destinations";
 import { BLOGGERS } from "../lib/bloggers";
-import { AI_COVERS } from "../lib/covers";
+import { AI_COVERS, AI_HEROES } from "../lib/covers";
 import galleries from "../data/galleries.json";
 
 const PER_PAGE = 10; // same as the old WordPress site, so /page/N/ URLs line up
@@ -257,6 +257,74 @@ if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* Page-header cover image                                              */
+/* ------------------------------------------------------------------ */
+
+const H = (k: string) => AI_HEROES[k]?.file;
+const C = (k: string) => AI_COVERS[k]?.file;
+const destFile = (label: string) => {
+	const name = label === "芽庄" ? "芽莊" : label === "芹苴" ? "肯特" : label;
+	return DESTINATIONS.find((d) => d.name === name)?.image;
+};
+const CATEGORY_HEROES: Record<string, string | undefined> = {
+	北越旅遊: H("north"),
+	中越旅遊: H("central"),
+	南越旅遊: H("south"),
+	越南咖啡: H("coffee"),
+	越南景點: H("sights"),
+	順化: H("hue"),
+	洞海: H("caves"),
+	广平: H("caves"),
+	廣平: H("caves"),
+	越南美食: C("restaurant"),
+	越南住宿: C("hotels"),
+	越南交通: C("交通資訊"),
+	越南簽證: C("簽證資訊"),
+	越南常用: C("旅遊常用工具"),
+	越南旅遊: H("explore"),
+};
+function heroFileFor(): string | undefined {
+	if (!mode) return H("general");
+	switch (mode.kind) {
+		case "blog": {
+			if (!mode.term) return H("blog");
+			for (const t of [...(mode.chain ?? [mode.term])].reverse()) {
+				const f = destFile(t.label) ?? CATEGORY_HEROES[t.label];
+				if (f) return f;
+			}
+			return H("blog");
+		}
+		case "tax":
+			if (mode.taxonomy === "location") return destFile(mode.term.label) ?? H("explore");
+			if (mode.taxonomy === "category") return C(mode.term.slug) ?? H("categories");
+			return H("categories");
+		case "explore":
+			return H("explore");
+		case "categories":
+			return H("categories");
+		case "essentials":
+			return H("essentials");
+		case "bloggers":
+			return H("bloggers");
+		case "page": {
+			const t = mode.row.title;
+			if (mode.parent) return C(t) ?? H("essentials");
+			if (t.includes("聯絡")) return H("contact");
+			if (t.includes("旅遊服務")) return H("service");
+			return H("general");
+		}
+		default:
+			return undefined;
+	}
+}
+const heroFile = heroFileFor();
+const heroSrc = heroFile ? (await mediaByFilenames([heroFile])).get(heroFile) : undefined;
+const heroAttrs = heroSrc
+	? { class: "page-hero has-image", style: `background-image:url('${heroSrc}')` }
+	: { class: "page-hero" };
+if (!image && heroSrc) image = heroSrc;
+
 const contentRef =
 	mode.kind === "post" || mode.kind === "page" || mode.kind === "listing"
 		? { collection: mode.kind === "post" ? "posts" : mode.kind === "page" ? "pages" : "listing", id: mode.row.id, slug: mode.row.slug }
@@ -316,7 +384,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "page" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						{mode.parent && (
 							<nav class="breadcrumbs" aria-label="麵包屑">
@@ -456,7 +524,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "blog" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<nav class="breadcrumbs" aria-label="麵包屑">
 							<a href="/">首頁</a>
@@ -496,7 +564,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "tax" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<nav class="breadcrumbs" aria-label="麵包屑">
 							<a href="/">首頁</a>›
@@ -518,7 +586,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "bloggers" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<h1>越南部落客</h1>
 						<p>和我們一起分享越南吃喝玩樂的部落客們</p>
@@ -554,7 +622,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "explore" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<span class="eyebrow">Where to go</span>
 						<h1>探索旅遊地區</h1>
@@ -583,7 +651,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "categories" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<h1>熱門分類</h1>
 						<p>依照分類找越南在地店家與旅遊資訊。</p>
@@ -611,7 +679,7 @@ const isArticle = mode.kind === "post";
 	{
 		mode.kind === "essentials" && (
 			<>
-				<section class="page-hero">
+				<section {...heroAttrs}>
 					<div class="wrap">
 						<h1>{ESSENTIALS_PARENT}</h1>
 						<p>出發去越南之前，先看看這些實用資訊。</p>

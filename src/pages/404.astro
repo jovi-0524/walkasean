@@ -1,11 +1,14 @@
 ---
 import Site from "../layouts/Site.astro";
-import { enc } from "../lib/site";
+import { enc, mediaByFilenames } from "../lib/site";
+import { AI_HEROES } from "../lib/covers";
 Astro.response.status = 404;
+const heroFile = AI_HEROES.general.file;
+const hero = (await mediaByFilenames([heroFile])).get(heroFile);
 ---
 
 <Site title="找不到頁面" noindex>
-	<section class="page-hero">
+	<section class:list={["page-hero", { "has-image": hero }]} style={hero ? `background-image:url('${hero}')` : undefined}>
 		<div class="wrap">
 			<span class="eyebrow">404</span>
 			<h1>找不到這個頁面</h1>
