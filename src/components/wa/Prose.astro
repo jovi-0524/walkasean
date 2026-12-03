@@ -1,0 +1,15 @@
+---
+import { PortableText } from "emdash/ui";
+import HtmlBlock from "./HtmlBlock.astro";
+import "../../styles/prose.css";
+
+interface Props {
+	value: unknown[];
+	class?: string;
+}
+const { value, class: className } = Astro.props;
+---
+
+<div class:list={["prose", className]}>
+	<PortableText value={value as never} components={{ type: { htmlBlock: HtmlBlock } } as never} />
+</div>

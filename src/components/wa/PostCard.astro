@@ -1,0 +1,29 @@
+---
+import type { PostCardData } from "../../lib/site";
+import { postUrl, formatDate } from "../../lib/site";
+
+interface Props {
+	post: PostCardData;
+}
+const { post } = Astro.props;
+---
+
+<a class="card" href={postUrl(post.slug)}>
+	<div class="card__media">
+		{post.image && <img src={post.image} alt="" loading="lazy" decoding="async" />}
+	</div>
+	<div class="card__body">
+		{
+			post.categories.length > 0 && (
+				<div class="card__meta">
+					{post.categories.slice(0, 2).map((c) => (
+						<span class="chip">{c.label}</span>
+					))}
+				</div>
+			)
+		}
+		<h3 class="card__title">{post.title}</h3>
+		{post.summary && <p class="card__summary">{post.summary}</p>}
+		{post.date && <div class="card__meta">{formatDate(post.date)}</div>}
+	</div>
+</a>

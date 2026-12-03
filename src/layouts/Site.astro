@@ -1,0 +1,179 @@
+---
+import { EmDashHead, EmDashBodyStart, EmDashBodyEnd } from "emdash/ui";
+import { createPublicPageContext } from "emdash/page";
+import { SITE_NAME, FB_GROUP, ESSENTIALS, ESSENTIALS_PARENT, enc } from "../lib/site";
+import "../styles/tokens.css";
+import "../styles/site.css";
+
+interface Props {
+	title: string;
+	/** Use the title as given, without the " - 漫步越南" suffix */
+	rawTitle?: boolean;
+	description?: string | null;
+	image?: string | null;
+	canonicalPath?: string | null;
+	noindex?: boolean;
+	type?: "website" | "article";
+	publishedTime?: string | null;
+	modifiedTime?: string | null;
+	content?: { collection: string; id: string; slug?: string | null };
+	bodyClass?: string;
+}
+
+const {
+	title,
+	rawTitle = false,
+	description,
+	image,
+	canonicalPath,
+	noindex = false,
+	type = "website",
+	publishedTime,
+	modifiedTime,
+	content,
+	bodyClass,
+} = Astro.props;
+
+const fullTitle = rawTitle ? title : `${title} - ${SITE_NAME}`;
+const origin = Astro.url.origin;
+const canonical = canonicalPath ? `${origin}${canonicalPath}` : null;
+const absImage = image ? (image.startsWith("http") ? image : `${origin}${image}`) : `${origin}/og-default.jpg`;
+const desc = description?.replace(/\s+/g, " ").trim().slice(0, 160) || null;
+
+const pageCtx = createPublicPageContext({
+	Astro,
+	kind: content ? "content" : "custom",
+	pageType: type,
+	title: fullTitle,
+	pageTitle: title,
+	description: desc,
+	canonical,
+	image: absImage,
+	content,
+	seo: { ogImage: absImage, robots: noindex ? "noindex, follow" : null },
+	articleMeta: { publishedTime, modifiedTime },
+	siteName: SITE_NAME,
+});
+
+const LOCATIONS = ["胡志明", "河內", "峴港", "會安", "沙壩", "頭頓", "芽莊", "富國島", "大叻", "下龍灣", "美奈", "肯特"];
+const CATEGORIES: [string, string][] = [
+	["美食", "restaurant"],
+	["旅館", "hotels"],
+	["行程", "real-estate"],
+	["生活", "life"],
+	["活動", "support-service"],
+];
+const nav = [
+	{
+		label: "探索旅遊地區",
+		href: "/explore/",
+		children: LOCATIONS.map((l) => ({ label: l, href: `/listing-locations/${enc(l)}/` })),
+	},
+	{
+		label: "熱門分類",
+		href: `/${enc("熱門分類")}/`,
+		children: CATEGORIES.map(([l, s]) => ({ label: l, href: `/listing-category/${s}/` })),
+	},
+	{ label: "越南遊記", href: "/blog/" },
+	{ label: "越南部落客", href: `/${enc("專欄作家")}/` },
+	{
+		label: "越南旅遊必備",
+		href: `/${enc(ESSENTIALS_PARENT)}/`,
+		children: [
+			...ESSENTIALS.map((l) => ({ label: l, href: `/${enc(ESSENTIALS_PARENT)}/${enc(l)}/` })),
+			{ label: "聯絡我們", href: `/${enc("聯絡我們")}/` },
+		],
+	},
+];
+const path = Astro.url.pathname.toLowerCase();
+const isCurrent = (href: string) => (href === "/" ? path === "/" : path.startsWith(href.toLowerCase()));
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="zh-Hant-TW">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>{fullTitle}</title>
+		{desc && <meta name="description" content={desc} />}
+		{canonical && <link rel="canonical" href={canonical} />}
+		{noindex && <meta name="robots" content="noindex, follow" />}
+		<meta property="og:locale" content="zh_TW" />
+		<meta property="og:site_name" content={SITE_NAME} />
+		<link rel="icon" href="/favicon.png" type="image/png" />
+		<link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} RSS`} href="/rss.xml" />
+		<EmDashHead page={pageCtx} />
+		<slot name="head" />
+	</head>
+	<body class={bodyClass}>
+		<EmDashBodyStart page={pageCtx} />
+		<a href="#main" class="skip-link">跳至主要內容</a>
+		<header class="site-header">
+			<div class="wrap site-header__inner">
+				<a href="/" class="brand" aria-label={SITE_NAME}>
+					<span class="brand__mark" aria-hidden="true">漫</span>
+					<span class="brand__name">{SITE_NAME}</span>
+				</a>
+				<details class="menu-toggle">
+					<summary aria-label="選單">
+						<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+					</summary>
+				</details>
+				<nav class="site-nav" aria-label="主選單">
+					<ul class="site-nav__list">
+						{
+							nav.map((item) => (
+								<li class={item.children ? "has-sub" : undefined}>
+									<a href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined}>
+										{item.label}
+									</a>
+									{item.children && (
+										<ul class="sub">
+											{item.children.map((c) => (
+												<li>
+													<a href={c.href}>{c.label}</a>
+												</li>
+											))}
+										</ul>
+									)}
+								</li>
+							))
+						}
+					</ul>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main" tabindex="-1">
+			<slot />
+		</main>
+
+		<footer class="site-footer">
+			<div class="wrap site-footer__cta">
+				<h2>加入我們一起來越南旅遊吧!</h2>
+				<div class="site-footer__actions">
+					<a class="btn" href={`/${enc("聯絡我們")}/`}>聯絡我們</a>
+					<a class="btn btn--ghost-light" href={FB_GROUP} target="_blank" rel="noopener">加入 Facebook 社團</a>
+				</div>
+			</div>
+			<div class="wrap site-footer__bottom">
+				<nav aria-label="頁尾">
+					<a href="/explore/">探索旅遊地區</a>
+					<a href="/blog/">越南遊記</a>
+					<a href={`/${enc(ESSENTIALS_PARENT)}/`}>越南旅遊必備</a>
+					<a href="/privacy-policy/">隱私權政策</a>
+				</nav>
+				<p>Copyright © {year} {SITE_NAME}</p>
+			</div>
+		</footer>
+		<a class="fb-float" href={FB_GROUP} target="_blank" rel="noopener">點擊加入漫步越南-越南旅遊社團</a>
+		<script>
+			// Mobile menu: the <details> toggles a class on the header
+			const header = document.querySelector(".site-header");
+			const toggle = header?.querySelector<HTMLDetailsElement>(".menu-toggle");
+			toggle?.addEventListener("toggle", () => header?.classList.toggle("is-open", toggle.open));
+		</script>
+		<EmDashBodyEnd page={pageCtx} />
+	</body>
+</html>

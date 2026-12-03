@@ -1,0 +1,590 @@
+---
+/**
+ * One route for every old WordPress URL, so paths stay exactly as they were:
+ *   /{post-or-page}/                     posts and top-level pages
+ *   /越南旅遊必備/{page}/                 nested travel-essentials pages
+ *   /listing/{slug}/                     directory entries
+ *   /listing-category|-tag|-locations/{slug}/
+ *   /post-category/{parent}/.../{slug}/  post categories (+ /page/N/)
+ *   /blog/ (+ /page/N/), /explore/, /熱門分類/
+ *   /wp-content/uploads/...              301 to the migrated media file
+ */
+import { Comments, CommentForm } from "emdash/ui/comments";
+import Site from "../layouts/Site.astro";
+import Prose from "../components/wa/Prose.astro";
+import PostCard from "../components/wa/PostCard.astro";
+import Pagination from "../components/wa/Pagination.astro";
+import Directory from "../components/wa/Directory.astro";
+import {
+	normSeg,
+	enc,
+	getEntry,
+	getSeo,
+	parseContent,
+	plainText,
+	imageSrc,
+	listPosts,
+	listListings,
+	termsOf,
+	termsForEntries,
+	categoryPath,
+	descendantIds,
+	findMediaByUploadPath,
+	mediaByFilenames,
+	formatDate,
+	postUrl,
+	pageUrl,
+	listingUrl,
+	ESSENTIALS,
+	ESSENTIALS_PARENT,
+	type EntryRow,
+	type Seo,
+	type Term,
+	type ListingCard,
+	type PostCardData,
+} from "../lib/site";
+import { SINGLE_REDIRECTS, PREFIX_REDIRECTS } from "../lib/redirects";
+import { DESTINATIONS, destinationUrl, LISTING_CATEGORIES } from "../lib/destinations";
+
+const PER_PAGE = 12;
+const url = Astro.url;
+const rawPath = url.pathname;
+const segs = rawPath.split("/").filter(Boolean).map(normSeg);
+const s0 = segs[0] ?? "";
+const last = segs[segs.length - 1] ?? "";
+
+// Media from the old uploads folder
+if (s0 === "wp-content" && segs[1] === "uploads") {
+	const target = await findMediaByUploadPath(rawPath);
+	if (target) return Astro.redirect(target, 301);
+	return Astro.rewrite("/404");
+}
+if (s0.startsWith("wp-") || s0 === "xmlrpc.php") return Astro.rewrite("/404");
+
+// Prefix and single-path redirects
+if (PREFIX_REDIRECTS[s0]) return Astro.redirect(PREFIX_REDIRECTS[s0], 301);
+if (last === "feed" || last === "amp") return Astro.redirect(segs.length > 1 ? `/${segs.slice(0, -1).join("/")}/` : "/rss.xml", 301);
+if (segs.length === 1 && SINGLE_REDIRECTS[s0]) return Astro.redirect(SINGLE_REDIRECTS[s0], 301);
+
+// WordPress URLs end with a slash; keep one canonical form.
+if (!rawPath.endsWith("/")) return Astro.redirect(`${rawPath}/${url.search}`, 301);
+
+type Mode =
+	| { kind: "post"; row: EntryRow; seo: Seo | null }
+	| { kind: "page"; row: EntryRow; seo: Seo | null; parent?: string }
+	| { kind: "listing"; row: EntryRow; seo: Seo | null }
+	| { kind: "blog"; page: number; term?: Term; termPath?: string; chain?: Term[] }
+	| { kind: "tax"; taxonomy: "category" | "location" | "tag"; term: Term }
+	| { kind: "explore" }
+	| { kind: "categories" }
+	| { kind: "essentials"; row: EntryRow | null };
+
+let mode: Mode | null = null;
+const pageNum = (i: number) => (segs[i] === "page" && /^\d+$/.test(segs[i + 1] ?? "") ? Number(segs[i + 1]) : 1);
+
+if (s0 === "blog") {
+	if (segs.length === 1 || (segs.length === 3 && segs[1] === "page")) mode = { kind: "blog", page: pageNum(1) };
+} else if (s0 === "post-category" && segs.length >= 2) {
+	const pIdx = segs.indexOf("page");
+	const chainSegs = pIdx > 0 ? segs.slice(1, pIdx) : segs.slice(1);
+	const all = await termsOf("category");
+	const term = all.find((t) => t.slug.toLowerCase() === chainSegs[chainSegs.length - 1]);
+	if (term) {
+		const path = categoryPath(term, all);
+		const page = pIdx > 0 ? pageNum(pIdx) : 1;
+		const expected = page > 1 ? `${path}page/${page}/` : path;
+		if (expected.toLowerCase() !== segsPath(segs)) return Astro.redirect(expected, 301);
+		const byId = new Map(all.map((t) => [t.id, t]));
+		const chain: Term[] = [];
+		let cur: Term | undefined = term;
+		while (cur) {
+			chain.unshift(cur);
+			cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
+		}
+		mode = { kind: "blog", page, term, termPath: path, chain };
+	}
+} else if (s0 === "listing" && segs.length === 2) {
+	const row = await getEntry("listing", segs[1]);
+	if (row) mode = { kind: "listing", row, seo: await getSeo("listing", row.id) };
+} else if ((s0 === "listing-category" || s0 === "listing-tag" || s0 === "listing-locations") && segs.length === 2) {
+	const terms = await termsOf(s0);
+	const term = terms.find((t) => t.slug.toLowerCase() === segs[1]);
+	const taxonomy = s0 === "listing-category" ? "category" : s0 === "listing-tag" ? "tag" : "location";
+	if (term) mode = { kind: "tax", taxonomy, term };
+} else if (s0 === "explore" && segs.length === 1) {
+	mode = { kind: "explore" };
+} else if (s0 === enc("熱門分類") && segs.length === 1) {
+	mode = { kind: "categories" };
+} else if (s0 === enc(ESSENTIALS_PARENT)) {
+	if (segs.length === 1) mode = { kind: "essentials", row: await getEntry("pages", s0) };
+	else if (segs.length === 2) {
+		const row = await getEntry("pages", segs[1]);
+		if (row) mode = { kind: "page", row, seo: await getSeo("pages", row.id), parent: ESSENTIALS_PARENT };
+	}
+} else if (segs.length === 1) {
+	const post = await getEntry("posts", s0);
+	if (post) mode = { kind: "post", row: post, seo: await getSeo("posts", post.id) };
+	else {
+		const page = await getEntry("pages", s0);
+		if (page) {
+			// Essentials children live under their parent path
+			if (ESSENTIALS.map(enc).includes(s0)) return Astro.redirect(pageUrl(s0), 301);
+			mode = { kind: "page", row: page, seo: await getSeo("pages", page.id) };
+		}
+	}
+}
+
+function segsPath(s: string[]) {
+	return `/${s.join("/")}/`;
+}
+
+if (!mode) return Astro.rewrite("/404");
+
+/* ------------------------------------------------------------------ */
+/* Per-mode data                                                       */
+/* ------------------------------------------------------------------ */
+
+let title = "";
+let description: string | null = null;
+let image: string | null = null;
+let canonicalPath = rawPath;
+let noindex = false;
+let blocks: unknown[] = [];
+let postCats: { label: string; href: string }[] = [];
+let blogPosts: PostCardData[] = [];
+let blogPages = 1;
+let listings: ListingCard[] = [];
+let listingTerms: { cat: { slug: string; label: string }[]; loc: { slug: string; label: string }[]; tag: { slug: string; label: string }[] } = {
+	cat: [],
+	loc: [],
+	tag: [],
+};
+let destImages = new Map<string, string>();
+
+if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
+	const { row, seo } = mode;
+	blocks = parseContent(row.content);
+	title = seo?.seo_title || row.title;
+	description = seo?.seo_description || row.excerpt || plainText(blocks, 150);
+	image = imageSrc(seo?.seo_image) || imageSrc(row.featured_image);
+	noindex = !!seo?.seo_no_index;
+	canonicalPath =
+		mode.kind === "post" ? postUrl(row.slug) : mode.kind === "listing" ? listingUrl(row.slug) : pageUrl(row.slug);
+	if (mode.kind === "post") {
+		const all = await termsOf("category");
+		const mine = (await termsForEntries("posts", [row.id], "category")).get(row.id) ?? [];
+		postCats = mine.map((m) => {
+			const t = all.find((x) => x.id === m.id)!;
+			return { label: m.label, href: t ? categoryPath(t, all) : "/blog/" };
+		});
+	}
+	if (mode.kind === "listing") {
+		const [c, l, g] = await Promise.all([
+			termsForEntries("listing", [row.id], "listing-category"),
+			termsForEntries("listing", [row.id], "listing-locations"),
+			termsForEntries("listing", [row.id], "listing-tag"),
+		]);
+		listingTerms = { cat: c.get(row.id) ?? [], loc: l.get(row.id) ?? [], tag: g.get(row.id) ?? [] };
+		const where = [...listingTerms.loc.map((x) => x.label), ...listingTerms.cat.map((x) => x.label)].join("・");
+		if (!seo?.seo_description) {
+			const summary = plainText(blocks, 110);
+			description = `${row.title}${where ? `｜${where}` : ""}。${summary}`;
+		}
+	}
+} else if (mode.kind === "blog") {
+	const all = mode.term ? await termsOf("category") : [];
+	const termIds = mode.term ? descendantIds(mode.term, all) : undefined;
+	const res = await listPosts({ limit: PER_PAGE, offset: (mode.page - 1) * PER_PAGE, termIds });
+	blogPosts = res.posts;
+	blogPages = Math.max(1, Math.ceil(res.total / PER_PAGE));
+	if (mode.page > blogPages) return Astro.rewrite("/404");
+	title = mode.term ? mode.term.label : "越南遊記";
+	description = mode.term
+		? `漫步越南「${mode.term.label}」相關文章：越南旅遊攻略、景點、美食與住宿推薦。`
+		: "漫步越南的越南遊記：胡志明、河內、峴港、會安、芽莊、大叻、沙壩等地的旅遊攻略、景點、美食與住宿推薦。";
+	if (mode.page > 1) title += ` - 第 ${mode.page} 頁`;
+	canonicalPath = rawPath.toLowerCase();
+	image = blogPosts[0]?.image ?? null;
+} else if (mode.kind === "tax") {
+	const all = await listListings();
+	const key = mode.taxonomy === "category" ? "categories" : mode.taxonomy === "tag" ? "tags" : "locations";
+	listings = all;
+	const count = all.filter((l) => l[key].some((t) => t.slug === mode.term.slug)).length;
+	title = mode.term.label;
+	const kindLabel = mode.taxonomy === "location" ? "旅遊地區" : mode.taxonomy === "category" ? "分類" : "標籤";
+	description =
+		mode.taxonomy === "location"
+			? `${mode.term.label}旅遊推薦：漫步越南整理的${mode.term.label}美食、咖啡廳、住宿與生活資訊。`
+			: `漫步越南「${mode.term.label}」${kindLabel}：越南在地店家與旅遊資訊推薦。`;
+	noindex = count === 0;
+	canonicalPath = rawPath.toLowerCase();
+} else if (mode.kind === "explore") {
+	title = "探索旅遊地區";
+	description = "探索越南旅遊地區：胡志明、河內、峴港、會安、沙壩、富國島、芽莊、下龍灣、大叻、美奈、頭頓、肯特。";
+	destImages = await mediaByFilenames(DESTINATIONS.flatMap((d) => (d.image ? [d.image] : [])));
+} else if (mode.kind === "categories") {
+	title = "熱門分類";
+	description = "漫步越南熱門分類：越南美食、旅館、行程、生活與活動資訊。";
+} else if (mode.kind === "essentials") {
+	title = ESSENTIALS_PARENT;
+	description = "越南旅遊必備資訊：行前資訊、簽證、換匯、電話卡、交通、常用工具、常用越南語與醫療資訊。";
+	if (mode.row) {
+		const seo = await getSeo("pages", mode.row.id);
+		if (seo?.seo_description) description = seo.seo_description;
+	}
+}
+
+const contentRef =
+	mode.kind === "post" || mode.kind === "page" || mode.kind === "listing"
+		? { collection: mode.kind === "post" ? "posts" : mode.kind === "page" ? "pages" : "listing", id: mode.row.id, slug: mode.row.slug }
+		: undefined;
+const isArticle = mode.kind === "post";
+---
+
+<Site
+	title={title}
+	description={description}
+	image={image}
+	canonicalPath={canonicalPath}
+	noindex={noindex}
+	type={isArticle ? "article" : "website"}
+	publishedTime={isArticle ? (mode as { row: EntryRow }).row.published_at : null}
+	modifiedTime={isArticle ? (mode as { row: EntryRow }).row.updated_at : null}
+	content={contentRef}
+>
+	{
+		mode.kind === "post" && (
+			<article class="article">
+				<div class="wrap">
+					<header class="article__header">
+						<nav class="breadcrumbs" aria-label="麵包屑">
+							<a href="/">首頁</a>›<a href="/blog/">越南遊記</a>
+							{postCats.slice(0, 1).map((c) => (
+								<>
+									›<a href={c.href}>{c.label}</a>
+								</>
+							))}
+						</nav>
+						<h1>{mode.row.title}</h1>
+						<div class="article__meta">
+							{mode.row.published_at && <time datetime={mode.row.published_at}>{formatDate(mode.row.published_at)}</time>}
+							{postCats.map((c) => (
+								<a class="chip" href={c.href}>
+									{c.label}
+								</a>
+							))}
+						</div>
+					</header>
+					{imageSrc(mode.row.featured_image) && (
+						<div class="article__hero">
+							<img src={imageSrc(mode.row.featured_image)!} alt={mode.row.title} fetchpriority="high" />
+						</div>
+					)}
+					<Prose value={blocks} />
+					<section class="post-comments" aria-label="留言">
+						<Comments collection="posts" contentId={mode.row.id} threaded />
+						<CommentForm collection="posts" contentId={mode.row.id} />
+					</section>
+				</div>
+			</article>
+		)
+	}
+
+	{
+		mode.kind === "page" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						{mode.parent && (
+							<nav class="breadcrumbs" aria-label="麵包屑">
+								<a href="/">首頁</a>›<a href={`/${enc(mode.parent)}/`}>{mode.parent}</a>
+							</nav>
+						)}
+						<h1>{mode.row.title}</h1>
+					</div>
+				</section>
+				<div class="wrap article" style="padding-top:1.5rem">
+					<Prose value={blocks} />
+				</div>
+			</>
+		)
+	}
+
+	{
+		mode.kind === "listing" && (
+			<article class="article">
+				<div class="wrap">
+					<nav class="breadcrumbs" aria-label="麵包屑">
+						<a href="/">首頁</a>
+						{listingTerms.loc.slice(0, 1).map((l) => (
+							<>
+								›<a href={`/listing-locations/${l.slug}/`}>{l.label}</a>
+							</>
+						))}
+						{listingTerms.cat.slice(0, 1).map((c) => (
+							<>
+								›<a href={`/listing-category/${c.slug}/`}>{c.label}</a>
+							</>
+						))}
+					</nav>
+					<div class="listing-layout">
+						<div>
+							<h1 style="font-size:clamp(1.6rem,1.2rem + 1.6vw,2.2rem);font-weight:800;margin:.4rem 0 .8rem">
+								{mode.row.title}
+							</h1>
+							<div class="article__meta" style="margin-bottom:1.25rem">
+								{listingTerms.cat.map((c) => (
+									<a class="chip" href={`/listing-category/${c.slug}/`}>
+										{c.label}
+									</a>
+								))}
+								{listingTerms.loc.map((c) => (
+									<a class="chip chip--plain" href={`/listing-locations/${c.slug}/`}>
+										{c.label}
+									</a>
+								))}
+								{listingTerms.tag
+									.filter((t) => t.slug !== "steven0420")
+									.map((t) => (
+										<a class="chip chip--plain" href={`/listing-tag/${t.slug}/`}>
+											#{t.label}
+										</a>
+									))}
+							</div>
+							{imageSrc(mode.row.featured_image) && (
+								<div class="article__hero" style="margin-inline:0">
+									<img src={imageSrc(mode.row.featured_image)!} alt={mode.row.title} fetchpriority="high" />
+								</div>
+							)}
+							<Prose value={blocks} class="listing-prose" />
+						</div>
+						<aside class="listing-aside">
+							<div class="info-card">
+								<dl>
+									{mode.row.address && (
+										<div>
+											<dt>地址</dt>
+											<dd>{String(mode.row.address)}</dd>
+										</div>
+									)}
+									{mode.row.phone && (
+										<div>
+											<dt>電話</dt>
+											<dd>
+												<a href={`tel:${String(mode.row.phone).replace(/\s+/g, "")}`}>{String(mode.row.phone)}</a>
+											</dd>
+										</div>
+									)}
+									{mode.row.contact_web && (
+										<div>
+											<dt>網站</dt>
+											<dd>
+												<a href={String(mode.row.contact_web)} target="_blank" rel="noopener nofollow">
+													{String(mode.row.contact_web)}
+												</a>
+											</dd>
+										</div>
+									)}
+									{listingTerms.tag.some((t) => t.slug === "steven0420") && (
+										<div>
+											<dt>推薦人</dt>
+											<dd>
+												<a href="/listing-tag/steven0420/">Steven的海外生活</a>
+											</dd>
+										</div>
+									)}
+								</dl>
+								{typeof mode.row.latitude === "number" && typeof mode.row.longitude === "number" && (
+									<>
+										<div
+											class="mini-map"
+											data-mini-map
+											data-lat={String(mode.row.latitude)}
+											data-lng={String(mode.row.longitude)}
+											data-title={mode.row.title}
+										/>
+										<a
+											class="btn"
+											href={`https://www.google.com/maps/search/?api=1&query=${mode.row.latitude},${mode.row.longitude}`}
+											target="_blank"
+											rel="noopener"
+										>
+											在 Google 地圖開啟
+										</a>
+									</>
+								)}
+							</div>
+						</aside>
+					</div>
+				</div>
+			</article>
+		)
+	}
+
+	{
+		mode.kind === "blog" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						<nav class="breadcrumbs" aria-label="麵包屑">
+							<a href="/">首頁</a>
+							{mode.term && (
+								<>
+									›<a href="/blog/">越南遊記</a>
+								</>
+							)}
+							{(mode.chain ?? []).slice(0, -1).map((t) => (
+								<>
+									›<a href={`/post-category/${(mode as { chain: Term[] }).chain.slice(0, (mode as { chain: Term[] }).chain.indexOf(t) + 1).map((x) => x.slug).join("/")}/`}>{t.label}</a>
+								</>
+							))}
+						</nav>
+						<h1>{mode.term ? mode.term.label : "越南遊記"}</h1>
+						<p>{mode.term ? `「${mode.term.label}」的所有文章` : "越南旅遊攻略、景點、美食與住宿推薦"}</p>
+					</div>
+				</section>
+				<section class="section" style="padding-top:1.5rem">
+					<div class="wrap">
+						{blogPosts.length ? (
+							<div class="card-grid">
+								{blogPosts.map((p) => (
+									<PostCard post={p} />
+								))}
+							</div>
+						) : (
+							<p class="dir-empty">這個分類目前還沒有文章。</p>
+						)}
+						<Pagination page={mode.page} pages={blogPages} base={mode.termPath ?? "/blog/"} />
+					</div>
+				</section>
+			</>
+		)
+	}
+
+	{
+		mode.kind === "tax" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						<nav class="breadcrumbs" aria-label="麵包屑">
+							<a href="/">首頁</a>›
+							{mode.taxonomy === "location" ? <a href="/explore/">探索旅遊地區</a> : <a href={`/${enc("熱門分類")}/`}>熱門分類</a>}
+						</nav>
+						<h1>{mode.term.label}</h1>
+						<p>{description}</p>
+					</div>
+				</section>
+				<section class="section" style="padding-top:1.5rem">
+					<div class="wrap">
+						<Directory listings={listings} preset={{ taxonomy: mode.taxonomy, slug: mode.term.slug }} />
+					</div>
+				</section>
+			</>
+		)
+	}
+
+	{
+		mode.kind === "explore" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						<span class="eyebrow">Where to go</span>
+						<h1>探索旅遊地區</h1>
+						<p>我們為你探索越南旅遊地區，跟著我們一起加入旅程吧!</p>
+					</div>
+				</section>
+				<section class="section" style="padding-top:1.5rem">
+					<div class="wrap dest-grid">
+						{DESTINATIONS.map((d) => {
+							const img = d.image ? destImages.get(d.image) : undefined;
+							return (
+								<a class:list={["dest", { "dest--plain": !img }]} href={destinationUrl(d.name)} style={img ? `background-image:url('${img}')` : undefined}>
+									<h3>
+										{d.name}
+										<small>{d.blurb}</small>
+									</h3>
+								</a>
+							);
+						})}
+					</div>
+				</section>
+			</>
+		)
+	}
+
+	{
+		mode.kind === "categories" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						<h1>熱門分類</h1>
+						<p>依照分類找越南在地店家與旅遊資訊。</p>
+					</div>
+				</section>
+				<section class="section" style="padding-top:1.5rem">
+					<div class="wrap dest-grid">
+						{LISTING_CATEGORIES.map((c) => (
+							<a class="dest dest--plain" href={`/listing-category/${c.slug}/`}>
+								<h3>
+									{c.label}
+									<small>{c.blurb}</small>
+								</h3>
+							</a>
+						))}
+					</div>
+				</section>
+			</>
+		)
+	}
+
+	{
+		mode.kind === "essentials" && (
+			<>
+				<section class="page-hero">
+					<div class="wrap">
+						<h1>{ESSENTIALS_PARENT}</h1>
+						<p>出發去越南之前，先看看這些實用資訊。</p>
+					</div>
+				</section>
+				<section class="section" style="padding-top:1.5rem">
+					<div class="wrap dest-grid">
+						{ESSENTIALS.map((e) => (
+							<a class="dest dest--plain" href={`/${enc(ESSENTIALS_PARENT)}/${enc(e)}/`}>
+								<h3>
+									{e}
+									<small>更多資訊 →</small>
+								</h3>
+							</a>
+						))}
+					</div>
+				</section>
+			</>
+		)
+	}
+</Site>
+
+<script>
+	// Single-listing map
+	const el = document.querySelector<HTMLElement>("[data-mini-map]");
+	if (el) {
+		const w = window as any;
+		const css = document.createElement("link");
+		css.rel = "stylesheet";
+		css.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css";
+		document.head.appendChild(css);
+		const s = document.createElement("script");
+		s.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
+		s.onload = () => {
+			const L = w.L;
+			const lat = Number(el.dataset.lat);
+			const lng = Number(el.dataset.lng);
+			const map = L.map(el, { scrollWheelZoom: false }).setView([lat, lng], 16);
+			L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+				maxZoom: 19,
+				attribution: "&copy; OpenStreetMap",
+			}).addTo(map);
+			L.marker([lat, lng]).addTo(map).bindPopup(el.dataset.title || "");
+		};
+		document.head.appendChild(s);
+	}
+</script>

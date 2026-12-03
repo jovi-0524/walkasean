@@ -1,0 +1,14 @@
+---
+/**
+ * Renders an `htmlBlock` imported from WordPress (Stackable / Elementor markup).
+ * The HTML is the site's own content, so it is rendered as-is, with links to
+ * the old host made relative.
+ */
+import { localiseHtml } from "../../lib/site";
+
+const props = Astro.props as Record<string, unknown>;
+const block = (props.node ?? props.value ?? props) as { html?: unknown };
+const html = typeof block?.html === "string" ? localiseHtml(block.html) : "";
+---
+
+{html.trim() && <div class="html-block" set:html={html} />}
