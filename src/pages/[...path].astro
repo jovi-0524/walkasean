@@ -46,6 +46,7 @@ import {
 import { SINGLE_REDIRECTS, PREFIX_REDIRECTS } from "../lib/redirects";
 import { DESTINATIONS, destinationUrl, LISTING_CATEGORIES } from "../lib/destinations";
 import { BLOGGERS } from "../lib/bloggers";
+import { AI_COVERS } from "../lib/covers";
 import galleries from "../data/galleries.json";
 
 const PER_PAGE = 12;
@@ -239,9 +240,11 @@ if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 	description = "探索越南旅遊地區：胡志明、河內、峴港、會安、沙壩、富國島、芽莊、下龍灣、大叻、美奈、頭頓、肯特。";
 	destImages = await mediaByFilenames(DESTINATIONS.flatMap((d) => (d.image ? [d.image] : [])));
 } else if (mode.kind === "categories") {
+	destImages = await mediaByFilenames(LISTING_CATEGORIES.map((c) => AI_COVERS[c.slug]?.file).filter(Boolean));
 	title = "熱門分類";
 	description = "漫步越南熱門分類：越南美食、旅館、行程、生活與活動資訊。";
 } else if (mode.kind === "essentials") {
+	destImages = await mediaByFilenames(ESSENTIALS.map((e) => AI_COVERS[e]?.file).filter(Boolean));
 	title = ESSENTIALS_PARENT;
 	description = "越南旅遊必備資訊：行前資訊、簽證、換匯、電話卡、交通、常用工具、常用越南語與醫療資訊。";
 	if (mode.row) {
@@ -584,14 +587,17 @@ const isArticle = mode.kind === "post";
 				</section>
 				<section class="section" style="padding-top:1.5rem">
 					<div class="wrap dest-grid">
-						{LISTING_CATEGORIES.map((c) => (
-							<a class="dest dest--plain" href={`/listing-category/${c.slug}/`}>
-								<h3>
-									{c.label}
-									<small>{c.blurb}</small>
-								</h3>
-							</a>
-						))}
+						{LISTING_CATEGORIES.map((c) => {
+							const img = destImages.get(AI_COVERS[c.slug]?.file ?? "");
+							return (
+								<a class:list={["dest", { "dest--plain": !img }]} href={`/listing-category/${c.slug}/`} style={img ? `background-image:url('${img}')` : undefined}>
+									<h3>
+										{c.label}
+										<small>{c.blurb}</small>
+									</h3>
+								</a>
+							);
+						})}
 					</div>
 				</section>
 			</>
@@ -609,14 +615,17 @@ const isArticle = mode.kind === "post";
 				</section>
 				<section class="section" style="padding-top:1.5rem">
 					<div class="wrap dest-grid">
-						{ESSENTIALS.map((e) => (
-							<a class="dest dest--plain" href={`/${enc(ESSENTIALS_PARENT)}/${enc(e)}/`}>
-								<h3>
-									{e}
-									<small>更多資訊 →</small>
-								</h3>
-							</a>
-						))}
+						{ESSENTIALS.map((e) => {
+							const img = destImages.get(AI_COVERS[e]?.file ?? "");
+							return (
+								<a class:list={["dest", { "dest--plain": !img }]} href={`/${enc(ESSENTIALS_PARENT)}/${enc(e)}/`} style={img ? `background-image:url('${img}')` : undefined}>
+									<h3>
+										{e}
+										<small>更多資訊 →</small>
+									</h3>
+								</a>
+							);
+						})}
 					</div>
 				</section>
 			</>
