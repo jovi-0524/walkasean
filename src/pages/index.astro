@@ -11,7 +11,7 @@ const [listings, { posts }, images] = await Promise.all([
 	mediaByFilenames([HERO_IMAGE, DISCOVER_IMAGE, ...DESTINATIONS.flatMap((d) => (d.image ? [d.image] : []))]),
 ]);
 const hero = images.get(HERO_IMAGE);
-const featured = DESTINATIONS.filter((d) => d.image).slice(0, 8);
+const featured = DESTINATIONS.slice(0, 8);
 ---
 
 <Site

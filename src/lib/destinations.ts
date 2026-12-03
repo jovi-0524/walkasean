@@ -10,10 +10,10 @@ export const DESTINATIONS: { name: string; image?: string; blurb?: string }[] = 
 	{ name: "富國島", image: "67f699b4-974f-4f03-ad71-760416e8e8f3.jpg", blurb: "南方度假海島" },
 	{ name: "芽莊", image: "49165b9c-89d5-4636-912f-2f50ccd01185.jpg", blurb: "海岸度假勝地" },
 	{ name: "下龍灣", image: "17658556-b039-49db-a6b4-e7a783d97c10.jpg", blurb: "世界自然遺產" },
-	{ name: "頭頓", blurb: "胡志明近郊海灘" },
-	{ name: "大叻", blurb: "山城咖啡與花園" },
-	{ name: "美奈", blurb: "沙丘與海風" },
-	{ name: "肯特", blurb: "湄公河三角洲" },
+	{ name: "頭頓", image: "dia-diem-du-lich-vung-tau-1.jpg", blurb: "胡志明近郊海灘" },
+	{ name: "大叻", image: "103239935_1014938312279356_7954245788622820357_n.jpg", blurb: "山城咖啡與花園" },
+	{ name: "美奈", image: "vne-phanthietmuine3-leonov-o-1-7477-4444-1590571527.jpg", blurb: "沙丘與海風" },
+	{ name: "肯特", image: "dia-diem-du-lich-can-tho-2020-cho-noi-cai-rang.jpg", blurb: "湄公河水上市場" },
 ];
 
 export const HERO_IMAGE = "vietnam-7427068_1920.jpg";
