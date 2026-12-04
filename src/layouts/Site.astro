@@ -1,7 +1,7 @@
 ---
 import { EmDashHead, EmDashBodyStart, EmDashBodyEnd } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
-import { SITE_NAME, FB_GROUP, ESSENTIALS, ESSENTIALS_PARENT, enc } from "../lib/site";
+import { SITE_NAME, FB_GROUP, ESSENTIALS, ESSENTIALS_PARENT, enc, mediaByFilenames } from "../lib/site";
 import "../styles/tokens.css";
 import "../styles/site.css";
 
@@ -33,6 +33,13 @@ const {
 	content,
 	bodyClass,
 } = Astro.props;
+
+// Original WordPress logo (custom logo + site icon), migrated as media-4149 / media-4152
+const LOGO_FILE = "media-4149.png";
+const ICON_FILE = "media-4152.png";
+const logos = await mediaByFilenames([LOGO_FILE, ICON_FILE]);
+const logoSrc = logos.get(LOGO_FILE);
+const iconSrc = logos.get(ICON_FILE);
 
 const fullTitle = rawTitle ? title : `${title} - ${SITE_NAME}`;
 const origin = Astro.url.origin;
@@ -101,7 +108,8 @@ const year = new Date().getFullYear();
 		{noindex && <meta name="robots" content="noindex, follow" />}
 		<meta property="og:locale" content="zh_TW" />
 		<meta property="og:site_name" content={SITE_NAME} />
-		<link rel="icon" href="/favicon.png" type="image/png" />
+		<link rel="icon" href={iconSrc ?? "/favicon.png"} type="image/png" />
+		{iconSrc && <link rel="apple-touch-icon" href={iconSrc} />}
 		<link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} RSS`} href="/rss.xml" />
 		<EmDashHead page={pageCtx} />
 		<slot name="head" />
@@ -112,8 +120,16 @@ const year = new Date().getFullYear();
 		<header class="site-header">
 			<div class="wrap site-header__inner">
 				<a href="/" class="brand" aria-label={SITE_NAME}>
-					<span class="brand__mark" aria-hidden="true">漫</span>
-					<span class="brand__name">{SITE_NAME}</span>
+					{
+						logoSrc ? (
+							<img class="brand__logo" src={logoSrc} alt={SITE_NAME} width="1669" height="417" />
+						) : (
+							<>
+								<span class="brand__mark" aria-hidden="true">漫</span>
+								<span class="brand__name">{SITE_NAME}</span>
+							</>
+						)
+					}
 				</a>
 				<button type="button" class="menu-toggle" aria-label="選單" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.site-header');var o=h.classList.toggle('is-open');this.setAttribute('aria-expanded',o?'true':'false');">
 					<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>

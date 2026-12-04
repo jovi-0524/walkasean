@@ -181,6 +181,16 @@ main:focus {
 	font-size: 1.25rem;
 	letter-spacing: 0.04em;
 }
+.brand__logo {
+	height: 44px;
+	width: auto;
+	display: block;
+}
+@media (max-width: 480px) {
+	.brand__logo {
+		height: 36px;
+	}
+}
 .brand__mark {
 	display: grid;
 	place-items: center;
