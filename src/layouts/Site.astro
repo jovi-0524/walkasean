@@ -41,6 +41,10 @@ const logos = await mediaByFilenames([LOGO_FILE, ICON_FILE]);
 const logoSrc = logos.get(LOGO_FILE);
 const iconSrc = logos.get(ICON_FILE);
 
+// Google Analytics 4 — only on the real domain, so previews do not pollute the stats
+const GA_ID = "G-P0DFYKB0HT";
+const isProductionHost = Astro.url.hostname === "walkasean.com";
+
 const fullTitle = rawTitle ? title : `${title} - ${SITE_NAME}`;
 const origin = Astro.url.origin;
 const canonical = canonicalPath ? `${origin}${canonicalPath}` : null;
@@ -112,6 +116,21 @@ const year = new Date().getFullYear();
 		<link rel="icon" href={iconSrc ?? "/favicon.png"} type="image/png" />
 		{iconSrc && <link rel="apple-touch-icon" href={iconSrc} />}
 		<link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} RSS`} href="/rss.xml" />
+		{
+			isProductionHost && (
+				<>
+					<script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} />
+					<script is:inline define:vars={{ GA_ID }}>
+						window.dataLayer = window.dataLayer || [];
+						function gtag() {
+							dataLayer.push(arguments);
+						}
+						gtag("js", new Date());
+						gtag("config", GA_ID);
+					</script>
+				</>
+			)
+		}
 		<EmDashHead page={pageCtx} />
 		<slot name="head" />
 	</head>
