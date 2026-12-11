@@ -48,6 +48,18 @@ import { DESTINATIONS, destinationUrl, LISTING_CATEGORIES } from "../lib/destina
 import { BLOGGERS } from "../lib/bloggers";
 import { AI_COVERS, AI_HEROES } from "../lib/covers";
 import galleries from "../data/galleries.json";
+import {
+	abs,
+	breadcrumbNode,
+	clip,
+	entryDescription,
+	graph,
+	itemListNode,
+	listNames,
+	localBusinessNode,
+	webPageNode,
+	type Crumb,
+} from "../lib/seo";
 
 const PER_PAGE = 10; // same as the old WordPress site, so /page/N/ URLs line up
 const url = Astro.url;
@@ -171,12 +183,18 @@ let listingTerms: { cat: { slug: string; label: string }[]; loc: { slug: string;
 };
 let destImages = new Map<string, string>();
 let gallery: string[] = [];
+let taxMembers: ListingCard[] = [];
 
 if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 	const { row, seo } = mode;
 	blocks = parseContent(row.content);
 	title = seo?.seo_title || row.title;
-	description = seo?.seo_description || row.excerpt || plainText(blocks, 150);
+	description = entryDescription({
+		manual: seo?.seo_description,
+		excerpt: row.excerpt,
+		body: plainText(blocks, 200),
+		title: row.title,
+	});
 	image = imageSrc(seo?.seo_image) || imageSrc(row.featured_image);
 	noindex = !!seo?.seo_no_index;
 	canonicalPath =
@@ -205,7 +223,7 @@ if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 		const where = [...listingTerms.loc.map((x) => x.label), ...listingTerms.cat.map((x) => x.label)].join("・");
 		if (!seo?.seo_description) {
 			const summary = plainText(blocks, 110);
-			description = `${row.title}${where ? `｜${where}` : ""}。${summary}`;
+			description = clip(`${row.title}${where ? `｜${where}` : ""}。${summary}`);
 		}
 	}
 } else if (mode.kind === "blog") {
@@ -215,24 +233,37 @@ if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 	blogPosts = res.posts;
 	blogPages = Math.max(1, Math.ceil(res.total / PER_PAGE));
 	if (mode.page > blogPages) return Astro.rewrite("/404");
-	title = mode.term ? mode.term.label : "越南遊記";
+	const parentTerm = mode.chain && mode.chain.length > 1 ? mode.chain[mode.chain.length - 2] : undefined;
+	title = mode.term ? `${mode.term.label}｜${parentTerm ? parentTerm.label : "越南遊記"}` : "越南遊記";
+	const sample = listNames(blogPosts.map((p) => p.title));
 	description = mode.term
-		? `漫步越南「${mode.term.label}」相關文章：越南旅遊攻略、景點、美食與住宿推薦。`
-		: "漫步越南的越南遊記：胡志明、河內、峴港、會安、芽莊、大叻、沙壩等地的旅遊攻略、景點、美食與住宿推薦。";
-	if (mode.page > 1) title += ` - 第 ${mode.page} 頁`;
+		? `${parentTerm ? `${parentTerm.label}・` : ""}「${mode.term.label}」共 ${res.total} 篇越南旅遊文章${sample ? `，包括 ${sample}` : ""}。`
+		: `漫步越南的越南遊記，共 ${res.total} 篇：胡志明、河內、峴港、會安、芽莊、大叻、沙壩等地的旅遊攻略、景點、美食與住宿推薦。`;
+	if (mode.page > 1) {
+		title += ` - 第 ${mode.page} 頁`;
+		description = `第 ${mode.page} 頁：${description}`;
+	}
 	canonicalPath = rawPath.toLowerCase();
 	image = blogPosts[0]?.image ?? null;
 } else if (mode.kind === "tax") {
 	const all = await listListings();
 	const key = mode.taxonomy === "category" ? "categories" : mode.taxonomy === "tag" ? "tags" : "locations";
 	listings = all;
-	const count = all.filter((l) => l[key].some((t) => t.slug === mode.term.slug)).length;
-	title = mode.term.label;
-	const kindLabel = mode.taxonomy === "location" ? "旅遊地區" : mode.taxonomy === "category" ? "分類" : "標籤";
+	const members = all.filter((l) => l[key].some((t) => t.slug === mode.term.slug));
+	const count = members.length;
+	taxMembers = members;
+	const label = mode.term.label;
+	title =
+		mode.taxonomy === "location"
+			? `${label}旅遊推薦｜美食、咖啡廳與在地店家`
+			: mode.taxonomy === "category"
+				? `${label}｜越南在地店家推薦`
+				: `${label}｜越南店家與景點推薦`;
+	const sample = listNames(members.map((m) => m.title));
 	description =
 		mode.taxonomy === "location"
-			? `${mode.term.label}旅遊推薦：漫步越南整理的${mode.term.label}美食、咖啡廳、住宿與生活資訊。`
-			: `漫步越南「${mode.term.label}」${kindLabel}：越南在地店家與旅遊資訊推薦。`;
+			? `${label}旅遊推薦：漫步越南整理的${label}美食、咖啡廳、住宿與生活資訊，共 ${count} 家${sample ? `，包括 ${sample}` : ""}。`
+			: `漫步越南「${label}」${mode.taxonomy === "category" ? "分類" : "標籤"}共收錄 ${count} 家越南在地店家${sample ? `：${sample}` : ""}。`;
 	noindex = count === 0;
 	canonicalPath = rawPath.toLowerCase();
 } else if (mode.kind === "bloggers") {
@@ -330,6 +361,95 @@ const contentRef =
 		? { collection: mode.kind === "post" ? "posts" : mode.kind === "page" ? "pages" : "listing", id: mode.row.id, slug: mode.row.slug }
 		: undefined;
 const isArticle = mode.kind === "post";
+
+/* ------------------------------------------------------------------ */
+/* Breadcrumbs + JSON-LD (same trail as the visible breadcrumbs)       */
+/* ------------------------------------------------------------------ */
+
+const home: Crumb = { name: "首頁", path: "/" };
+let crumbs: Crumb[] = [];
+let pageType: "WebPage" | "CollectionPage" | "ContactPage" = "WebPage";
+const extraNodes: (Record<string, unknown> | null)[] = [];
+switch (mode.kind) {
+	case "post":
+		crumbs = [
+			home,
+			{ name: "越南遊記", path: "/blog/" },
+			...postCats.slice(0, 1).map((c) => ({ name: c.label, path: c.href })),
+			{ name: mode.row.title, path: canonicalPath },
+		];
+		break;
+	case "page":
+		crumbs = [
+			home,
+			...(mode.parent ? [{ name: mode.parent, path: `/${enc(mode.parent)}/` }] : []),
+			{ name: mode.row.title, path: canonicalPath },
+		];
+		if (mode.row.title.includes("聯絡")) pageType = "ContactPage";
+		break;
+	case "listing": {
+		crumbs = [
+			home,
+			...listingTerms.loc.slice(0, 1).map((l) => ({ name: l.label, path: `/listing-locations/${l.slug}/` })),
+			...listingTerms.cat.slice(0, 1).map((c) => ({ name: c.label, path: `/listing-category/${c.slug}/` })),
+			{ name: mode.row.title, path: canonicalPath },
+		];
+		const r = mode.row as unknown as Record<string, unknown>;
+		const num = (v: unknown) =>
+			typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" && !isNaN(Number(v)) ? Number(v) : null;
+		extraNodes.push(
+			localBusinessNode({
+				url: abs(canonicalPath),
+				name: mode.row.title,
+				description,
+				image: [imageSrc(mode.row.featured_image), ...gallery].filter((x): x is string => !!x).slice(0, 6),
+				address: typeof r.address === "string" && r.address.trim() ? r.address : null,
+				city: listingTerms.loc[0]?.label ?? null,
+				lat: num(r.latitude),
+				lng: num(r.longitude),
+				categorySlug: listingTerms.cat[0]?.slug ?? null,
+				tags: listingTerms.tag.map((t) => t.slug),
+			}),
+		);
+		break;
+	}
+	case "blog":
+		pageType = "CollectionPage";
+		crumbs = mode.term
+			? [
+					home,
+					{ name: "越南遊記", path: "/blog/" },
+					...(mode.chain ?? []).map((t, i, arr) => ({
+						name: t.label,
+						path: `/post-category/${arr.slice(0, i + 1).map((x) => x.slug).join("/")}/`,
+					})),
+				]
+			: [home, { name: "越南遊記", path: "/blog/" }];
+		extraNodes.push(itemListNode(abs(canonicalPath), blogPosts.map((p) => ({ name: p.title, path: postUrl(p.slug) }))));
+		break;
+	case "tax":
+		pageType = "CollectionPage";
+		crumbs = [
+			home,
+			mode.taxonomy === "location" ? { name: "探索旅遊地區", path: "/explore/" } : { name: "熱門分類", path: `/${enc("熱門分類")}/` },
+			{ name: mode.term.label, path: canonicalPath },
+		];
+		extraNodes.push(itemListNode(abs(canonicalPath), taxMembers.slice(0, 30).map((m) => ({ name: m.title, path: listingUrl(m.slug) }))));
+		break;
+	default:
+		pageType = "CollectionPage";
+		crumbs = [home, { name: title, path: canonicalPath }];
+}
+const pageAbs = abs(canonicalPath);
+const breadcrumb = breadcrumbNode(pageAbs, crumbs);
+const jsonLd = noindex
+	? null
+	: graph([
+			// Posts already get a BlogPosting (and its WebPage) from EmDash
+			mode.kind === "post" ? null : webPageNode({ url: pageAbs, name: title, description, type: pageType, hasBreadcrumb: !!breadcrumb, image }),
+			breadcrumb,
+			...extraNodes,
+		]);
 ---
 
 <Site
@@ -342,7 +462,9 @@ const isArticle = mode.kind === "post";
 	publishedTime={isArticle ? (mode as { row: EntryRow }).row.published_at : null}
 	modifiedTime={isArticle ? (mode as { row: EntryRow }).row.updated_at : null}
 	content={contentRef}
+	jsonLd={jsonLd}
 >
+	{heroSrc && <link slot="head" rel="preload" as="image" href={heroSrc} fetchpriority="high" />}
 	{
 		mode.kind === "post" && (
 			<article class="article">
@@ -371,7 +493,7 @@ const isArticle = mode.kind === "post";
 							<img src={imageSrc(mode.row.featured_image)!} alt={mode.row.title} fetchpriority="high" />
 						</div>
 					)}
-					<Prose value={blocks} />
+					<Prose value={blocks} title={(mode as { row: EntryRow }).row.title} />
 					<section class="post-comments" aria-label="留言">
 						<Comments collection="posts" contentId={mode.row.id} threaded />
 						<CommentForm collection="posts" contentId={mode.row.id} />
@@ -395,7 +517,7 @@ const isArticle = mode.kind === "post";
 					</div>
 				</section>
 				<div class="wrap article" style="padding-top:1.5rem">
-					<Prose value={blocks} />
+					<Prose value={blocks} title={(mode as { row: EntryRow }).row.title} />
 				</div>
 			</>
 		)
@@ -456,7 +578,7 @@ const isArticle = mode.kind === "post";
 									))}
 								</div>
 							)}
-							<Prose value={blocks} class="listing-prose" />
+							<Prose value={blocks} class="listing-prose" title={mode.row.title} />
 						</div>
 						<aside class="listing-aside">
 							<div class="info-card">

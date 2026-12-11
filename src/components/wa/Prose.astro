@@ -6,10 +6,30 @@ import "../../styles/prose.css";
 interface Props {
 	value: unknown[];
 	class?: string;
+	/** Page title: used as alt text for imported images that have none */
+	title?: string;
 }
-const { value, class: className } = Astro.props;
+const { value, class: className, title = "" } = Astro.props;
+
+const escAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/**
+ * Clean imported WordPress HTML for SEO without changing what is shown:
+ * - drop <h1>s: in the old theme they repeated the page title, which the
+ *   page header already renders as the single <h1> (they were hidden by CSS)
+ * - give <img>s without an alt attribute the page title as alt text
+ */
+function cleanHtml(html: string): string {
+	return html
+		.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi, "")
+		.replace(/<img\b(?![^>]*\balt=)([^>]*?)(\/?)>/gi, (_m, attrs: string, slash: string) => `<img alt="${escAttr(title)}"${attrs}${slash}>`);
+}
+
+const blocks = (value as Array<Record<string, unknown>>).map((b) =>
+	b?._type === "htmlBlock" && typeof b.html === "string" ? { ...b, html: cleanHtml(b.html) } : b,
+);
 ---
 
 <div class:list={["prose", className]}>
-	<PortableText value={value as never} components={{ type: { htmlBlock: HtmlBlock } } as never} />
+	<PortableText value={blocks as never} components={{ type: { htmlBlock: HtmlBlock } } as never} />
 </div>

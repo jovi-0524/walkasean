@@ -2,6 +2,7 @@
 import { EmDashHead, EmDashBodyStart, EmDashBodyEnd } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import { SITE_NAME, FB_GROUP, ESSENTIALS, ESSENTIALS_PARENT, enc, mediaByFilenames } from "../lib/site";
+import { SITE_DEFAULT_DESCRIPTION } from "../lib/seo";
 import "../styles/tokens.css";
 import "../styles/site.css";
 
@@ -18,6 +19,8 @@ interface Props {
 	modifiedTime?: string | null;
 	content?: { collection: string; id: string; slug?: string | null };
 	bodyClass?: string;
+	/** Serialised JSON-LD graph from lib/seo.ts */
+	jsonLd?: string | null;
 }
 
 const {
@@ -32,6 +35,7 @@ const {
 	modifiedTime,
 	content,
 	bodyClass,
+	jsonLd,
 } = Astro.props;
 
 // Original WordPress logo (custom logo + site icon), migrated as media-4149 / media-4152
@@ -49,7 +53,7 @@ const fullTitle = rawTitle ? title : `${title} - ${SITE_NAME}`;
 const origin = Astro.url.origin;
 const canonical = canonicalPath ? `${origin}${canonicalPath}` : null;
 const absImage = image ? (image.startsWith("http") ? image : `${origin}${image}`) : `${origin}/og-default.jpg`;
-const desc = description?.replace(/\s+/g, " ").trim().slice(0, 160) || null;
+const desc = description?.replace(/\s+/g, " ").trim().slice(0, 160) || SITE_DEFAULT_DESCRIPTION;
 
 const pageCtx = createPublicPageContext({
 	Astro,
@@ -107,14 +111,12 @@ const year = new Date().getFullYear();
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{fullTitle}</title>
-		{desc && <meta name="description" content={desc} />}
-		{canonical && <link rel="canonical" href={canonical} />}
-		{noindex && <meta name="robots" content="noindex, follow" />}
+		{/* description, canonical, noindex robots, og:* and twitter:* come from <EmDashHead> below */}
+		{!noindex && <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />}
 		<meta name="google-site-verification" content="_BOnl5recIAMlPYtmakVop-h5DIcajCnCeguT1zdyFU" />
 		<meta property="og:locale" content="zh_TW" />
-		<meta property="og:site_name" content={SITE_NAME} />
-		<link rel="icon" href={iconSrc ?? "/favicon.png"} type="image/png" />
 		{iconSrc && <link rel="apple-touch-icon" href={iconSrc} />}
+		{jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
 		<link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} RSS`} href="/rss.xml" />
 		{
 			isProductionHost && (
