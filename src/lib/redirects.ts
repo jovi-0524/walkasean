@@ -44,6 +44,15 @@ export const SINGLE_REDIRECTS: Record<string, string> = {
 	"wp-admin": "/_emdash/admin",
 };
 
+/**
+ * Post categories that were merged into another one, keyed by the retired
+ * category's slug (last path segment). Their old archive URLs 301 to the target.
+ */
+export const RETIRED_CATEGORIES: Record<string, string> = {
+	// 2026-12: "越南旅遊 › 越南住宿" merged into the top-level "越南住宿" (same topic, two archives)
+	[enc("越南住宿-越南旅遊")]: `/post-category/${enc("越南住宿")}/`,
+};
+
 /** First segments whose whole subtree redirects to one place. */
 export const PREFIX_REDIRECTS: Record<string, string> = {
 	product: "/",

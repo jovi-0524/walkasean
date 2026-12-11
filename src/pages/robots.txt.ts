@@ -12,7 +12,7 @@ import type { APIRoute } from "astro";
  * robots.txt is not access control: the admin (/_emdash/) is protected by
  * login, the Disallow only saves crawl budget.
  */
-const ALLOW_AI_TRAINING = true; // owner decision pending — current behaviour kept (allowed)
+const ALLOW_AI_TRAINING = true; // owner decision 2026-12-11: allowed
 
 const PRIVATE_PATHS = ["/_emdash/"];
 const PUBLIC_EXCEPTIONS = ["/_emdash/api/media/"];

@@ -47,3 +47,4 @@
 /越南旅遊必備-child at root e.g. /簽證資訊/,/越南旅遊必備/簽證資訊/,301,essentials children nested
 /post-category/{wrong parent}/{slug}/,/post-category/{correct path}/,301,category path normalised
 www.walkasean.com/*,walkasean.com/*,301,middleware
+/post-category/越南旅遊/越南住宿-越南旅遊/ (and /page/N/),/post-category/越南住宿/,301,merged duplicate category (2026-12-11)

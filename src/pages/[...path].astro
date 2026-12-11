@@ -43,7 +43,7 @@ import {
 	type ListingCard,
 	type PostCardData,
 } from "../lib/site";
-import { SINGLE_REDIRECTS, PREFIX_REDIRECTS } from "../lib/redirects";
+import { SINGLE_REDIRECTS, PREFIX_REDIRECTS, RETIRED_CATEGORIES } from "../lib/redirects";
 import { DESTINATIONS, destinationUrl, LISTING_CATEGORIES } from "../lib/destinations";
 import { BLOGGERS } from "../lib/bloggers";
 import { AI_COVERS, AI_HEROES } from "../lib/covers";
@@ -107,6 +107,8 @@ if (s0 === "blog") {
 } else if (s0 === "post-category" && segs.length >= 2) {
 	const pIdx = segs.indexOf("page");
 	const chainSegs = pIdx > 0 ? segs.slice(1, pIdx) : segs.slice(1);
+	const retired = RETIRED_CATEGORIES[chainSegs[chainSegs.length - 1] ?? ""];
+	if (retired) return Astro.redirect(retired, 301);
 	const all = await termsOf("category");
 	const term = all.find((t) => t.slug.toLowerCase() === chainSegs[chainSegs.length - 1]);
 	if (term) {
