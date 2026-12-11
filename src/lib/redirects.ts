@@ -37,11 +37,8 @@ export const SINGLE_REDIRECTS: Record<string, string> = {
 	[enc("生活")]: "/listing-category/life/",
 	// Feeds, sitemaps and WordPress endpoints
 	feed: "/rss.xml",
-	"post-sitemap.xml": "/sitemap.xml",
-	"page-sitemap.xml": "/sitemap.xml",
-	"category-sitemap.xml": "/sitemap.xml",
+	// post-, page-, category-, listing-…-sitemap.xml are real sitemaps again (src/pages/[type]-sitemap.xml.ts)
 	"product-sitemap.xml": "/sitemap.xml",
-	"listing-sitemap.xml": "/sitemap.xml",
 	"wp-sitemap.xml": "/sitemap.xml",
 	"wp-login.php": "/_emdash/admin",
 	"wp-admin": "/_emdash/admin",
