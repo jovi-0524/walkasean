@@ -235,6 +235,8 @@ if (mode.kind === "post" || mode.kind === "page" || mode.kind === "listing") {
 	blogPosts = res.posts;
 	blogPages = Math.max(1, Math.ceil(res.total / PER_PAGE));
 	if (mode.page > blogPages) return Astro.rewrite("/404");
+	// An empty category is a thin page: keep it reachable but out of the index (and the sitemap) until it has posts
+	if (mode.term && res.total === 0) noindex = true;
 	const parentTerm = mode.chain && mode.chain.length > 1 ? mode.chain[mode.chain.length - 2] : undefined;
 	title = mode.term ? `${mode.term.label}｜${parentTerm ? parentTerm.label : "越南遊記"}` : "越南遊記";
 	const sample = listNames(blogPosts.map((p) => p.title));

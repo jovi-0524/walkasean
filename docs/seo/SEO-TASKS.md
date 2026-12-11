@@ -1,6 +1,6 @@
 # SEO Tasks（交接用；下個 session 從這裡繼續，不需重新掃描）
 
-最後更新：2026-12-11　分支：`seo-v1`（尚未合併 main）
+最後更新：2026-12-11　已合併 main 並上線
 
 ## 已完成
 - [x] Phase 1：基準抓取（168 URL）、Audit、URL Inventory、Redirect Mapping
@@ -19,17 +19,18 @@
 
 修改的檔案：見 SEO-CHANGELOG.md
 
-## 等站長確認（高風險／正式環境）
-- [ ] 合併 `seo-v1` → main 並部署
-- [ ] 執行 `sql/001`（還原 140 筆真實修改日期）
-- [ ] 執行 `sql/002`（簽證表格文章 SEO title）
+## 已上線（2026-12-11）
+- [x] 合併 `seo-v1` → main 並部署
+- [x] 執行 `sql/001`（140 筆真實修改日期）、`sql/002`（簽證表格 SEO title）、`sql/003`（合併越南住宿分類）
+- [x] 上線後回歸檢查：152 URL、7 sitemap、0 問題
+
+## 等站長確認
 - [x] AI 訓練爬蟲：站長決定允許
 - [ ] SEO-014：退役會員頁 301→首頁 改 410？
 - [x] SEO-015：站長同意合併兩個「越南住宿」分類（`sql/003` + RETIRED_CATEGORIES 301）
-- [ ] SEO-016：uncategorized 分類 noindex 或重新分類
+- [x] SEO-016：空分類自動 noindex（15 個）
 
 ## 待辦（低風險，可直接做）
-- [ ] 上線後跑 `npm run seo:check` 並更新 SEO-TEST-REPORT
 - [ ] 文章底部「相關文章」（同分類）
 - [ ] 店家地區頁 ↔ 對應文章分類互連
 - [ ] 內部連結統計（inbound/outbound、孤立頁）加進 seo-check
