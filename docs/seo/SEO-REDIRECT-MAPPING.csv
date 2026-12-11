@@ -1,0 +1,50 @@
+﻿source,destination,type,scope / notes
+/cart/,/,301,exact path (with or without trailing slash)
+/checkout/,/,301,exact path (with or without trailing slash)
+/shop/,/,301,exact path (with or without trailing slash)
+/my-account/,/,301,exact path (with or without trailing slash)
+/my-account-2/,/,301,exact path (with or without trailing slash)
+/login/,/,301,exact path (with or without trailing slash)
+/registration/,/,301,exact path (with or without trailing slash)
+/price-table/,/,301,exact path (with or without trailing slash)
+/add-listing/,/,301,exact path (with or without trailing slash)
+/author-public/,/,301,exact path (with or without trailing slash)
+/author-public-2/,/,301,exact path (with or without trailing slash)
+/author-public-3/,/,301,exact path (with or without trailing slash)
+/author-directory/,/,301,exact path (with or without trailing slash)
+/search-form/,/,301,exact path (with or without trailing slash)
+/all-listings/,/,301,exact path (with or without trailing slash)
+/all-listings-no-map/,/,301,exact path (with or without trailing slash)
+/all-locations/,/explore/,301,exact path (with or without trailing slash)
+/all-categories/,/熱門分類/,301,exact path (with or without trailing slash)
+/all-elementor-widgets/,/,301,exact path (with or without trailing slash)
+/activity/,/,301,exact path (with or without trailing slash)
+/home/,/,301,exact path (with or without trailing slash)
+/home-2/,/,301,exact path (with or without trailing slash)
+/新增文章/,/,301,exact path (with or without trailing slash)
+/美食/,/listing-category/restaurant/,301,exact path (with or without trailing slash)
+/住宿/,/listing-category/hotels/,301,exact path (with or without trailing slash)
+/旅遊/,/listing-category/real-estate/,301,exact path (with or without trailing slash)
+/活動/,/listing-category/support-service/,301,exact path (with or without trailing slash)
+/生活/,/listing-category/life/,301,exact path (with or without trailing slash)
+/feed/,/rss.xml,301,exact path (with or without trailing slash)
+/product-sitemap.xml,/sitemap.xml,301,exact path (with or without trailing slash)
+/wp-sitemap.xml,/sitemap.xml,301,exact path (with or without trailing slash)
+/wp-login.php,/_emdash/admin,301,exact path (with or without trailing slash)
+/wp-admin/,/_emdash/admin,301,exact path (with or without trailing slash)
+/product/*,/,301,whole subtree
+/product-category/*,/,301,whole subtree
+/category/*,/blog/,301,whole subtree
+/tag/*,/blog/,301,whole subtree
+/author/*,/blog/,301,whole subtree
+/listing-sitemap/*,/sitemap.xml,301,whole subtree
+/page/N/,/blog/page/N/,301,WordPress home pagination
+/all-listings/page/N/,/,301,
+/{any}/feed/,/{any}/,301,feeds; /feed/ → /rss.xml
+/{any}/amp/,/{any}/,301,AMP removed
+/{path} (no trailing slash),/{path}/,301,one canonical form
+/wp-content/uploads/…,/_emdash/api/media/file/{key},301,"2,523 old image URLs matched by file name / hash"
+/越南旅遊必備-child at root e.g. /簽證資訊/,/越南旅遊必備/簽證資訊/,301,essentials children nested
+/post-category/{wrong parent}/{slug}/,/post-category/{correct path}/,301,category path normalised
+www.walkasean.com/*,walkasean.com/*,301,middleware
+/post-category/越南旅遊/越南住宿-越南旅遊/ (and /page/N/),/post-category/越南住宿/,301,merged duplicate category (2026-12-11)

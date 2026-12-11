@@ -244,6 +244,7 @@ export function plainText(blocks: unknown[], max = 120): string {
 			out += " ";
 		} else if (b?._type === "htmlBlock" && typeof b.html === "string") {
 			out += b.html
+				.replace(/<h1\b[\s\S]*?<\/h1>/gi, " ") // repeated page title, removed on render too
 				.replace(/<style[\s\S]*?<\/style>/gi, " ")
 				.replace(/<script[\s\S]*?<\/script>/gi, " ")
 				.replace(/<[^>]+>/g, " ")

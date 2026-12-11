@@ -37,14 +37,20 @@ export const SINGLE_REDIRECTS: Record<string, string> = {
 	[enc("生活")]: "/listing-category/life/",
 	// Feeds, sitemaps and WordPress endpoints
 	feed: "/rss.xml",
-	"post-sitemap.xml": "/sitemap.xml",
-	"page-sitemap.xml": "/sitemap.xml",
-	"category-sitemap.xml": "/sitemap.xml",
+	// post-, page-, category-, listing-…-sitemap.xml are real sitemaps again (src/pages/[type]-sitemap.xml.ts)
 	"product-sitemap.xml": "/sitemap.xml",
-	"listing-sitemap.xml": "/sitemap.xml",
 	"wp-sitemap.xml": "/sitemap.xml",
 	"wp-login.php": "/_emdash/admin",
 	"wp-admin": "/_emdash/admin",
+};
+
+/**
+ * Post categories that were merged into another one, keyed by the retired
+ * category's slug (last path segment). Their old archive URLs 301 to the target.
+ */
+export const RETIRED_CATEGORIES: Record<string, string> = {
+	// 2026-12: "越南旅遊 › 越南住宿" merged into the top-level "越南住宿" (same topic, two archives)
+	[enc("越南住宿-越南旅遊")]: `/post-category/${enc("越南住宿")}/`,
 };
 
 /** First segments whose whole subtree redirects to one place. */

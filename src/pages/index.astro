@@ -4,6 +4,7 @@ import Directory from "../components/wa/Directory.astro";
 import PostCard from "../components/wa/PostCard.astro";
 import { listListings, listPosts, mediaByFilenames, SITE_TAGLINE } from "../lib/site";
 import { DESTINATIONS, HERO_IMAGE, DISCOVER_IMAGE, destinationUrl } from "../lib/destinations";
+import { HOME_TITLE, SITE_DEFAULT_DESCRIPTION, SITE_URL, graph, organizationNode, webPageNode } from "../lib/seo";
 
 const [listings, { posts }, images] = await Promise.all([
 	listListings(),
@@ -12,14 +13,15 @@ const [listings, { posts }, images] = await Promise.all([
 ]);
 const hero = images.get(HERO_IMAGE);
 const featured = DESTINATIONS.slice(0, 8);
+const logo = (await mediaByFilenames(["media-4149.png"])).get("media-4149.png");
+const jsonLd = graph([
+	organizationNode(logo),
+	webPageNode({ url: `${SITE_URL}/`, name: HOME_TITLE, description: SITE_DEFAULT_DESCRIPTION, hasBreadcrumb: false, image: hero }),
+]);
 ---
 
-<Site
-	title="首頁"
-	description="漫步越南，有溫度的越南旅遊。胡志明、河內、峴港、會安、沙壩、芽莊等越南旅遊地區攻略，以及在地美食、咖啡廳與店家推薦。"
-	canonicalPath="/"
-	image={hero}
->
+<Site title={HOME_TITLE} rawTitle description={SITE_DEFAULT_DESCRIPTION} canonicalPath="/" image={hero} jsonLd={jsonLd}>
+	{hero && <link slot="head" rel="preload" as="image" href={hero} fetchpriority="high" />}
 	<section class="hero" style={hero ? `background-image:url('${hero}')` : undefined}>
 		<div class="wrap">
 			<h1>漫步越南<br />有溫度的<br />越南旅遊</h1>
